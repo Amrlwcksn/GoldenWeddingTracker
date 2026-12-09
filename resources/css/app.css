@@ -1,0 +1,226 @@
+@import 'tailwindcss';
+
+@font-face {
+    font-family: 'Plus Jakarta Sans';
+    font-style: normal;
+    font-weight: 400 700;
+    font-display: swap;
+    src: url('../fonts/plus-jakarta-sans-latin.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'Plus Jakarta Sans';
+    font-style: italic;
+    font-weight: 400 700;
+    font-display: swap;
+    src: url('../fonts/plus-jakarta-sans-italic-latin.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'Lora';
+    font-style: normal;
+    font-weight: 400 700;
+    font-display: swap;
+    src: url('../fonts/lora-latin.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'Lora';
+    font-style: italic;
+    font-weight: 400 700;
+    font-display: swap;
+    src: url('../fonts/lora-italic-latin.woff2') format('woff2');
+}
+
+/* Native cross-document transition: ringan, tanpa library, dan otomatis
+   dinonaktifkan saat pengguna memilih reduced motion. */
+@view-transition {
+    navigation: auto;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: 160ms;
+    animation-timing-function: cubic-bezier(0.22, 0.7, 0.24, 1);
+}
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../**/*.blade.php';
+@source '../**/*.js';
+
+@theme {
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif,
+        'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-serif: 'Lora', ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif;
+
+    --color-gold-50: #fdf9f0;
+    --color-gold-100: #f7edd8;
+    --color-gold-200: #eed9b0;
+    --color-gold-300: #e2bf80;
+    --color-gold-400: #d6a557;
+    --color-gold-500: #c98f3e;
+    --color-gold-600: #b07632;
+    --color-gold-700: #925c2b;
+    --color-gold-800: #784a29;
+    --color-gold-900: #633e25;
+
+    --color-ink-700: #3f3a36;
+    --color-ink-800: #292522;
+    --color-ink-900: #1c1917;
+    --color-ink-950: #12100f;
+
+    --color-paper: #f7f3ec;
+    --color-paper-deep: #efe9dd;
+
+    --color-sage-50: #eef2ec;
+    --color-sage-100: #e1e8de;
+    --color-sage-600: #55705a;
+    --color-sage-700: #445a49;
+
+    --color-clay-50: #faf1ea;
+    --color-clay-200: #ecd8c7;
+    --color-clay-700: #8a5a3b;
+}
+
+@layer base {
+    html {
+        scroll-behavior: smooth;
+        /* Cegah konten bergeser saat scrollbar muncul/hilang antar halaman. */
+        scrollbar-gutter: stable;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+    }
+
+    body {
+        @apply bg-paper text-ink-700 antialiased;
+        font-family: var(--font-sans);
+        line-height: 1.6;
+    }
+
+    [x-cloak] {
+        display: none !important;
+    }
+
+    ::selection {
+        @apply bg-gold-200 text-ink-900;
+    }
+
+    :focus-visible {
+        @apply outline-none ring-2 ring-gold-400/60 ring-offset-2 ring-offset-paper;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+            scroll-behavior: auto !important;
+        }
+
+        ::view-transition-group(*),
+        ::view-transition-old(*),
+        ::view-transition-new(*) {
+            animation: none !important;
+        }
+    }
+}
+
+@layer components {
+    .display {
+        @apply font-serif font-normal tracking-[-0.02em] text-ink-900;
+    }
+
+    .eyebrow {
+        @apply text-[10px] font-semibold uppercase tracking-[0.18em] text-stone-500;
+    }
+
+    .micro {
+        @apply text-[10px] font-semibold uppercase tracking-[0.16em] text-stone-500;
+    }
+
+    .surface {
+        @apply rounded-[18px] border border-stone-200/80 bg-white shadow-[0_1px_2px_rgba(28,25,23,0.03)];
+    }
+
+    .surface-flat {
+        @apply rounded-[18px] border border-stone-200/80 bg-white;
+    }
+
+    .surface-ink {
+        @apply relative overflow-hidden rounded-[22px] bg-ink-900 text-stone-200;
+    }
+
+    .btn {
+        @apply inline-flex items-center justify-center gap-2 rounded-full text-sm font-semibold transition
+            focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-paper;
+    }
+
+    .btn-primary {
+        @apply inline-flex items-center justify-center gap-2 rounded-full bg-ink-900 px-4 py-2.5 text-sm font-semibold text-gold-50 transition
+            hover:bg-ink-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-paper;
+    }
+
+    .btn-secondary {
+        @apply inline-flex items-center justify-center gap-2 rounded-full border border-stone-300 bg-white px-4 py-2.5 text-sm font-semibold text-ink-800 transition
+            hover:border-stone-400 hover:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-paper;
+    }
+
+    .btn-quiet {
+        @apply inline-flex items-center justify-center gap-2 rounded-full px-3 py-2 text-sm font-semibold text-stone-600 transition
+            hover:bg-stone-100 hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-paper;
+    }
+
+    .field-label {
+        @apply mb-1.5 block text-xs font-medium text-stone-600;
+    }
+
+    .field {
+        @apply block w-full rounded-xl border border-stone-300/80 bg-white px-3.5 py-2.5 text-sm text-ink-900
+            outline-none transition placeholder:text-stone-400 focus:border-gold-400 focus:ring-4 focus:ring-gold-500/10;
+    }
+
+    .num {
+        font-variant-numeric: tabular-nums;
+    }
+
+    .link-gold {
+        @apply font-medium text-gold-700 transition hover:text-gold-900;
+    }
+
+    .rule {
+        @apply h-px w-full bg-stone-200/80;
+    }
+}
+
+@layer utilities {
+    .animate-rise {
+        animation: rise 0.55s cubic-bezier(0.22, 0.7, 0.24, 1) both;
+    }
+
+    .animate-fade {
+        animation: fade 0.5s ease both;
+    }
+
+    @keyframes rise {
+        from {
+            opacity: 0;
+            transform: translateY(14px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    @keyframes fade {
+        from {
+            opacity: 0;
+        }
+        to {
+            opacity: 1;
+        }
+    }
+}
