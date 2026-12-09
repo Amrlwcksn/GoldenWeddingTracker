@@ -23,6 +23,7 @@ class AdminOnlySeeder extends Seeder
             DocumentTypeSeeder::class,
             VendorCategorySeeder::class,
             AdminUserSeeder::class,
+            WoBankAccountSeeder::class,
         ]);
     }
 }
