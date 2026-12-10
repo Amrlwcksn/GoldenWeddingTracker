@@ -66,7 +66,9 @@ class MultiClientSecurityTest extends TestCase
         $response->assertOk()
             ->assertHeader('X-Content-Type-Options', 'nosniff')
             ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
-            ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+            ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+            ->assertHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
+            ->assertHeaderMissing('Strict-Transport-Security');
     }
 
     public function test_project_and_assignment_updates_invalidate_only_target_client_cache(): void

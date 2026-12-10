@@ -250,6 +250,25 @@ class MonitoringReportTest extends TestCase
             ->assertSessionHasErrors('format');
     }
 
+    public function test_csv_export_neutralizes_formula_injection_prefixes(): void
+    {
+        [, $project] = $this->clientProject('-INJECT-E09');
+        $this->assignment($project, 'Layanan Formula E09 '.uniqid());
+
+        $content = $this->actingAs($this->admin())
+            ->get(route('admin.reports.export', [
+                'jenis' => 'progres',
+                'project_id' => $project->id_project,
+                'format' => 'csv',
+            ]))
+            ->assertOk()
+            ->streamedContent();
+
+        // Nilai berawalan '-' harus diawali apostrof agar tidak dieksekusi sebagai formula.
+        $this->assertStringContainsString("'-INJECT-E09", $content);
+        $this->assertStringNotContainsString("\n-INJECT-E09", $content);
+    }
+
     public function test_reports_honor_search_vendor_and_date_filters(): void
     {
         [, $projectA] = $this->clientProject('Project Filter A '.uniqid());

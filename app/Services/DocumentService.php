@@ -61,7 +61,7 @@ class DocumentService
                     'tanggal_dokumen' => $data['tanggal_dokumen'] ?? null,
                     'nama_file' => $this->safeFileName($file->getClientOriginalName()),
                     'path_file' => $stored,
-                    'tipe_file' => $file->getClientMimeType() ?: 'application/octet-stream',
+                    'tipe_file' => $file->getMimeType() ?: 'application/octet-stream',
                     'ukuran_file' => $file->getSize(),
                     'keterangan' => $data['keterangan'] ?? null,
                     'is_visible_to_client' => $this->boolean($data['is_visible_to_client'] ?? true),
@@ -200,11 +200,13 @@ class DocumentService
 
     private function extensionFor(UploadedFile $file): string
     {
-        return match ($file->getClientMimeType()) {
-            'application/pdf' => 'pdf',
-            'image/jpeg' => 'jpg',
-            'image/png' => 'png',
-            default => strtolower($file->getClientOriginalExtension() ?: 'bin'),
+        // Gunakan MIME hasil deteksi server (bukan header client) agar ekstensi
+        // file tidak bisa dipalsukan lewat Content-Type request.
+        return match ($file->getMimeType()) {
+            'application/pdf', 'application/x-pdf' => 'pdf',
+            'image/jpeg', 'image/jpg' => 'jpg',
+            'image/png', 'image/x-png' => 'png',
+            default => 'bin',
         };
     }
 

@@ -15,7 +15,7 @@ final class MediaDownloader
 
         $fileName = Str::of(str_replace('\\', '/', $media->nama_file))
             ->afterLast('/')
-            ->replace(['\r', "\n"], '')
+            ->replace(["\r", "\n"], '')
             ->limit(255)
             ->value();
 

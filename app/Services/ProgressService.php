@@ -386,7 +386,7 @@ class ProgressService
                     'uploaded_by' => $actor->id_user,
                     'nama_file' => $this->safeFileName($file->getClientOriginalName()),
                     'path_file' => $path,
-                    'tipe_file' => $file->getClientMimeType() ?: 'application/octet-stream',
+                    'tipe_file' => $file->getMimeType() ?: 'application/octet-stream',
                     'ukuran_file' => $file->getSize(),
                     'keterangan' => null,
                 ]);
@@ -403,12 +403,14 @@ class ProgressService
 
     private function extensionFor(UploadedFile $file): string
     {
-        return match ($file->getClientMimeType()) {
-            'image/jpeg' => 'jpg',
-            'image/png' => 'png',
+        // Gunakan MIME hasil deteksi server (bukan header client) agar ekstensi
+        // file tidak bisa dipalsukan lewat Content-Type request.
+        return match ($file->getMimeType()) {
+            'image/jpeg', 'image/jpg' => 'jpg',
+            'image/png', 'image/x-png' => 'png',
             'image/webp' => 'webp',
             'video/mp4' => 'mp4',
-            default => strtolower($file->getClientOriginalExtension() ?: 'bin'),
+            default => 'bin',
         };
     }
 
@@ -417,7 +419,7 @@ class ProgressService
         $name = str_replace('\\', '/', $name);
 
         return Str::of(basename($name))
-            ->replace(['\r', "\n"], '')
+            ->replace(["\r", "\n"], '')
             ->limit(255)
             ->value();
     }
