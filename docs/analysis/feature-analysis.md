@@ -1,9 +1,9 @@
 # Feature Analysis — Golden Wedding Tracker
 
-> **Jenis dokumen:** Analisis fitur aktual (read-only)
-> **Tanggal disusun:** 9 Desember 2026
-> **Sumber utama:** `laravel/routes/*.php`, `app/Http/Controllers/*`, `app/Services/*`, `app/Policies/*`, `tests/Feature/*`, `docs/analisis/*`
-> **Status:** Tidak ada perubahan kode atau eksekusi test baru. Semua klaim fitur diverifikasi dari implementasi.
+> **Jenis dokumen:** Analisis fitur aktual
+> **Tanggal disusun:** 9 Desember 2026; **diselaraskan ulang:** 12 Desember 2026
+> **Sumber utama:** `laravel/routes/*.php`, `app/Http/Controllers/*`, `app/Services/*`, `app/Policies/*`, `tests/Feature/*`, `docs/analisis/*`, `docs/rencana-backup.md`
+> **Status:** Penyelarasan terhadap implementasi aktual per 12 Desember 2026 (termasuk Backup & Restore dan pintu masuknya di Pengaturan).
 
 ---
 
@@ -20,7 +20,7 @@
 | E07 | Dokumen & Versioning | Selesai | `Admin/DocumentController`, `DocumentService` |
 | E08 | Pembayaran & Rekap | Selesai | `Admin/PaymentController`, `PaymentService`, `PaymentCalculator` |
 | E09 | Dashboard, Monitoring, Laporan | Selesai | `MonitoringService`, `ReportService`, controller admin/client |
-| E10 | Hardening, UAT, Deploy | Sebagian | `SecurityHeaders`, `ThrottleUploads`, command backup/prune/health |
+| E10 | Hardening, UAT, Deploy | Sebagian | `SecurityHeaders`, `ThrottleUploads`, `BackupService` + `Admin/BackupController` (UI dari Pengaturan), command backup/verify/restore/prune/health |
 
 **Tidak ditemukan di repo:**
 
@@ -211,12 +211,14 @@
 
 ---
 
-### 2.10 Settings, Logo, Rekening, Reset (E10 sebagian)
+### 2.10 Settings, Logo, Rekening, Backup & Restore, Reset (E10 sebagian)
 
 **Kondisi aktual:**
 
+- Halaman Pengaturan kini terstruktur dengan navigasi cepat (Identitas & Logo, Rekening WO, Backup & Restore, Reset Data) dan kartu per bagian.
 - Logo WO: path dan versi disimpan di `wo_settings`; file fisik disimpan privat di `storage/app/private/branding/`, ditampilkan via `/brand/logo`.
 - Rekening bank WO (`wo_bank_accounts`) CRUD, tampil di portal client.
+- Backup & Restore: kartu **Backup & Restore Data** di Pengaturan menjelaskan isi paket ZIP, retensi, jadwal backup harian, syarat frasa `RESTORE`, dan status backup pengaman/rollback; tombolnya menuju `admin.backups.index`. Tidak ada entri Backup di sidebar.
 - Reset data:
   - wajib frasa `RESET DATA` + password admin,
   - menghapus data transaksi/master non-admin (termasuk `alamat` dan akun client),
@@ -226,7 +228,7 @@
   - mencatat log warning.
 - Ringkasan jumlah data yang akan dihapus ditampilkan sebelum reset (`SystemResetService::summary()`).
 
-**Bukti:** `app/Http/Controllers/Admin/SettingsController.php`, `app/Services/SystemResetService.php`, `app/Http/Requests/ResetDataRequest.php`, `WoBankAccountRequest.php`, `WoLogoRequest.php`, `app/Models/WoSetting.php`, `WoBankAccount.php`.
+**Bukti:** `app/Http/Controllers/Admin/SettingsController.php`, `app/Services/SystemResetService.php`, `app/Http/Requests/ResetDataRequest.php`, `WoBankAccountRequest.php`, `WoLogoRequest.php`, `app/Models/WoSetting.php`, `WoBankAccount.php`, `resources/views/admin/settings/index.blade.php`, `app/Http/Controllers/Admin/BackupController.php`, `app/Services/BackupService.php`.
 
 ---
 
@@ -238,10 +240,13 @@
 - Request ID untuk structured logging.
 - Rate limit login, upload, export, state/events.
 - Backup/restore/prune/health command.
-- Backup ZIP penuh (database + file privat + manifest) dan halaman admin `admin/backups` untuk buat/unduh/verifikasi/restore/hapus; restore dari daftar server atau upload ZIP, dengan frasa `RESTORE` + password, backup pra-restore, dan rollback otomatis.
-- Scheduler backup 02:00 dan prune 03:00 Asia/Jakarta.
-- Backup hanya mendukung koneksi MySQL (`BackupDatabase` menolak driver lain).
-- Retensi file soft-deleted default 30 hari (`config('gwt.retention')`).
+- Backup ZIP penuh (database + file privat + manifest + sidecar `.sha256`) dan halaman admin `admin/backups` untuk buat/unduh/verifikasi/restore/hapus; **pintu masuk UI ada di halaman Pengaturan** (kartu Backup & Restore Data → tombol `Buka Backup & Restore`), bukan item sidebar. Menu sidebar `Pengaturan` aktif juga untuk `admin.backups.*`; halaman backup punya tombol `Kembali ke Pengaturan`.
+- Semua route backup terproteksi `auth` + `role:admin` + `can:manage-backups` (`BackupPolicy::manage()`, khusus admin); client/guest ditolak.
+- Restore dari daftar server atau upload ZIP (`backups/incoming`, maks `backup.max_upload_mb` default 200 MB), dengan preview verifikasi, frasa `RESTORE` + password admin, backup pra-restore, maintenance mode, dan rollback otomatis; bila rollback gagal tampil halaman kritis dan maintenance tetap aktif.
+- Verifikasi menolak ZIP tak lengkap, checksum manifest/sidecar tak cocok, dan entri zip-slip/symlink/path-traversal.
+- Scheduler backup 02:00 (bila `backup.enabled`) dan prune 03:00 Asia/Jakarta.
+- Backup hanya mendukung koneksi MySQL (`BackupService`/`BackupDatabase` menolak driver lain di luar kebutuhan CLI terverifikasi).
+- Retensi file soft-deleted default 30 hari (`config('gwt.retention')`); retensi backup mengikuti `config('backup.retention_days')` (default 30 hari).
 - Logo dan file privat disimpan di `storage/app/private`.
 
 **Belum ada:**
@@ -288,23 +293,23 @@
 | Admin Document | `DocumentManagementTest` | 3 |
 | Admin Payment | `PaymentManagementTest` | 4 |
 | Admin Settings | `SettingsTest` | 6 |
+| Admin Backup | `BackupRestoreTest` | 14 |
 | Client | `ClientProfileTest`, `DocumentAccessTest`, `PaymentAccessTest`, `ProgressRealtimeTest` | 16 |
 | Isolasi client | `ClientIsolationTest`, `MultiClientSecurityTest` | 8 |
 | Fondasi | `FoundationTest` | 4 |
 | Hardening | `HardeningTest` | 10 |
 | Monitoring/Report | `MonitoringReportTest` | 9 |
 | Unit | `Unit/ExampleTest` | 1 |
-| **Total** |  | **135** |
+| **Total** |  | **149** |
 
 Sumber: `tests/Feature/*`, `tests/Unit/ExampleTest.php`.
 
 ### 4.2 Kondisi verifikasi
 
-- Test **dijalankan ulang** pada 9 Desember 2026: `php artisan test` → **135 passed** (1545 assertions), durasi ±18–24 detik.
-- Angka di atas adalah **snapshot** 9 Desember 2026; jalankan ulang `php artisan test` untuk status terkini.
-- `./vendor/bin/pint --test` → **passed**.
-- `.phpunit.result.cache` lama mencatat 38 defect (32 failure, 6 error); angka itu berasal dari run sebelumnya dan tidak lagi berlaku.
-- `composer audit` → tidak ada advisory keamanan.
+- Snapshot terakhir **12 Desember 2026**: `php artisan test` → **149 passed**; `./vendor/bin/pint --test` → **passed**; `npm run build` → berhasil.
+- Snapshot 9 Desember 2026 (135 passed / 1545 assertions) sudah usang setelah penambahan `BackupRestoreTest` (14 test).
+- Jalankan ulang `php artisan test` untuk status terkini; `.phpunit.result.cache` hanya riwayat run terakhir, bukan status final.
+- `composer audit` → tidak ada advisory keamanan (verifikasi sebelumnya).
 
 ---
 
@@ -321,7 +326,8 @@ Sumber: `tests/Feature/*`, `tests/Unit/ExampleTest.php`.
 | 7 | Project | Sedang | Generator kode urutan string + batas 999/tahun | Risiko bentrok/overflow |
 | 8 | Client state | Rendah | Semua project client dikirim | Tidak sesuai asumsi MVP 1 aktif |
 | 9 | Dokumentasi | Rendah | Schema drift `wo_*` | ERD tidak lengkap |
-| 10 | Testing | Informasi | Cache test lama menunjukkan defect, tetapi run terbaru 135 lulus | Tidak ada regresi terdeteksi saat verifikasi |
+| 10 | Testing | Informasi | Snapshot 12 Desember 2026: 149 test lulus setelah penambahan BackupRestoreTest | Tidak ada regresi terdeteksi pada snapshot terakhir; jalankan ulang untuk status terkini |
+| 11 | Backup/Restore | Sedang | Restore kritis mempertahankan maintenance mode bila rollback gagal; tidak ada precheck disk-free eksplisit | Butuh intervensi manual operator; kegagalan ruang disk muncul sebagai error proses |
 
 ---
 
@@ -352,7 +358,7 @@ Sumber: `tests/Feature/*`, `tests/Unit/ExampleTest.php`.
 
 8. Perbarui `docs/analisis/00-ringkasan-produk.md` (catatan `ProjectVendorPayment::catatan` sudah usang).
 9. Dokumentasikan `wo_bank_accounts`, `wo_settings`, dan konfirmasi WhatsApp sebagai ekstensi resmi atau ajukan perubahan ERD.
-10. Pertahankan baseline `php artisan test` + `./vendor/bin/pint --test` (verifikasi terakhir: 135 lulus, Pint lulus).
+10. Pertahankan baseline `php artisan test` + `./vendor/bin/pint --test` (snapshot 12 Desember 2026: 149 lulus, Pint lulus).
 11. Tambah unit test untuk `PaymentCalculator`, `ClientProgressService`, `OverdueService` (saat ini unit test hanya `ExampleTest`).
 12. Pertimbangkan E2E test untuk alur admin update → client melihat.
 
@@ -368,7 +374,7 @@ Sumber: `tests/Feature/*`, `tests/Unit/ExampleTest.php`.
 6. **Retensi dokumen final:** berapa lama dan siapa pemilik backup produksi?
 7. **Role tambahan (Supervisor/Owner read-only):** diperlukan atau tidak?
 
-> Sesuai `AGENTS.md` §17, keputusan di atas **tidak boleh ditebak** karena menyentuh skema, hak akses, atau visibilitas data.
+> Sesuai `AGENTS.md` §15 (Perubahan yang Butuh Persetujuan), keputusan di atas **tidak boleh ditebak** karena menyentuh skema, hak akses, atau visibilitas data.
 
 ---
 
@@ -385,7 +391,8 @@ Sumber: `tests/Feature/*`, `tests/Unit/ExampleTest.php`.
 | Request validasi | `app/Http/Requests/*.php` |
 | Middleware | `app/Http/Middleware/*.php` |
 | Konfigurasi | `config/gwt.php`, `config/backup.php` |
-| Command | `app/Console/Commands/*.php` |
+| Command | `app/Console/Commands/*.php` (termasuk `VerifyBackup.php`) |
+| Backup & restore | `app/Http/Controllers/Admin/BackupController.php`, `app/Services/BackupService.php`, `app/Policies/BackupPolicy.php`, `app/Http/Requests/Backup{Restore,Upload}Request.php`, `resources/views/admin/backups/*`, `resources/views/admin/settings/index.blade.php` (kartu Backup), `tests/Feature/Admin/BackupRestoreTest.php`, `docs/rencana-backup.md` |
 | Test | `tests/Feature/*`, `tests/Unit/ExampleTest.php` |
 | Analisis lama | `docs/analisis/README.md`, `docs/analisis/09-checklist-analisis-ai.md` |
 | Dokumentasi pengguna | `laravel/README.md` |

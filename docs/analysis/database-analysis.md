@@ -1,10 +1,10 @@
 # Database Analysis — Golden Wedding Tracker
 
-> **Jenis dokumen:** Analisis skema aktual (read-only)
-> **Tanggal disusun:** 9 Desember 2026
+> **Jenis dokumen:** Analisis skema aktual
+> **Tanggal disusun:** 9 Desember 2026; **diselaraskan ulang:** 12 Desember 2026
 > **Sumber kebenaran desain:** `ERD/ERD.dbml`
 > **Sumber implementasi:** `laravel/database/migrations/*.php`, `laravel/app/Models/*.php`
-> **Status:** Tidak ada perubahan skema/migrasi yang dilakukan.
+> **Status:** Penyelarasan 12 Desember 2026 menegaskan kembali: **tidak ada perubahan skema/migrasi** (tetap 20 migration / 20 tabel). Modul Backup & Restore tidak menambah tabel; paket backup disimpan sebagai file ZIP privat di luar database.
 
 ---
 
@@ -23,6 +23,8 @@
 | Timezone aplikasi | `Asia/Jakarta` |
 
 **Catatan:** ERD memakai tipe `int`, implementasi Laravel memakai `bigint unsigned` melalui `bigIncrements`/`foreignId`. Perbedaan ini wajar dan sudah menjadi konvensi proyek (`AGENTS.md` §8.2).
+
+**Backup & Restore (bukan perubahan skema):** `BackupService` mengekspor seluruh database via `mysqldump` ke ZIP berisi `manifest.json` + `database.sql` + file privat `storage/{documents,media,branding}`, disimpan di `storage/app/private/backups/` (`config/backup.php`) dengan sidecar `.sha256`. Restore mengimpor SQL tersebut setelah verifikasi + backup pra-restore. Tidak ada tabel/kolom backup baru di database.
 
 ---
 
@@ -463,6 +465,10 @@ Tabel/konfigurasi berikut ada di implementasi tetapi tidak tercantum di `ERD/ERD
    - File: `config/gwt.php`
 4. **Konfirmasi WhatsApp client** — tautan `wa.me` ke admin WO.
    - Implementasi: `Client/DashboardController::woWhatsappUrl()` dan `Client/PaymentController::woWhatsappUrl()`, nomor dari `wo_bank_accounts.nomor_whatsapp` atau fallback `config('gwt.wo_payment.whatsapp')`.
+5. **Storage backup (bukan tabel)** — ZIP backup dan upload restore sementara di disk privat.
+   - Konfigurasi: `config('backup.directory')` (default `storage/app/private/backups`), `backups/incoming/` untuk upload.
+   - Dipakai: `BackupService`, `Admin/BackupController`, command `gwt:db:backup|verify|restore`.
+   - Ini penyimpanan file, bukan schema drift database; tidak ada migration baru.
 
 **Implikasi:** dokumen ERD belum menjadi sumber kebenaran lengkap untuk tabel operasional. Perlu keputusan produk apakah tabel ini akan diresmikan di ERD atau didokumentasikan sebagai ekstensi.
 
@@ -507,4 +513,5 @@ Tabel/konfigurasi berikut ada di implementasi tetapi tidak tercantum di `ERD/ERD
 | Aturan progres | `laravel/app/Services/ProgressService.php`, `ClientProgressService.php` |
 | Aturan assignment | `laravel/app/Services/AssignmentService.php` |
 | Payload client-safe | `laravel/app/Services/ClientStateBuilder.php` |
+| Backup database | `laravel/app/Services/BackupService.php`, `laravel/config/backup.php`, `laravel/docs/rencana-backup.md` |
 | Analisis lama | `docs/analisis/00-ringkasan-produk.md` |

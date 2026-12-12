@@ -1,10 +1,10 @@
 # Project Overview — Golden Wedding Tracker
 
-> **Jenis dokumen:** Analisis implementasi aktual (read-only)
-> **Tanggal disusun:** 9 Desember 2026
+> **Jenis dokumen:** Analisis implementasi aktual
+> **Tanggal disusun:** 9 Desember 2026; **diselaraskan ulang:** 12 Desember 2026
 > **Cakupan:** Repositori `GoldenWeddingTracker`, fokus aplikasi produksi di `laravel/`
-> **Sumber utama:** `composer.json`, `package.json`, `README.md`, `routes/*.php`, `app/`, `database/`, `ERD/ERD.dbml`, `PRD/*`
-> **Status:** Dokumentasi ini **tidak mengubah kode aplikasi**. Semua pernyataan "kondisi aktual" diverifikasi dari file yang disebutkan.
+> **Sumber utama:** `composer.json`, `package.json`, `README.md`, `routes/*.php`, `app/`, `database/`, `ERD/ERD.dbml`, `PRD/*`, `docs/rencana-backup.md`
+> **Status:** Penyelarasan dokumentasi terhadap kode aktual per 12 Desember 2026 (termasuk modul Backup & Restore). Tidak ada perubahan skema pada penyelarasan ini.
 
 ---
 
@@ -68,8 +68,9 @@ Berdasarkan `README.md` dan `PRD/PRD.md`, GWT menyatukan operasional persiapan p
 - Dokumen privat + versioning + signed download.
 - Termin pembayaran + realisasi kumulatif + status otomatis + void.
 - Dashboard, monitoring, overdue, activity feed, laporan CSV/PDF.
-- Settings admin: logo WO, rekening bank WO, reset data.
-- Backup/restore/prune/health command.
+- Settings admin: logo WO, rekening bank WO, kartu Backup & Restore (pintu masuk UI; bukan item sidebar), dan reset data.
+- Backup & Restore admin (`admin.backups.*`, gate `can:manage-backups`): buat ZIP penuh/database-only, daftar, unduh, verifikasi, hapus, restore dari server/upload dengan backup pra-restore + rollback.
+- Backup/restore/prune/health command (`gwt:db:backup`, `gwt:db:verify`, `gwt:db:restore`, `gwt:files:prune`, `gwt:health`).
 
 ### 4.2 Tidak termasuk (by design / belum ditemukan)
 
@@ -158,16 +159,16 @@ GoldenWeddingTracker/
 | Artefak | Jumlah |
 |---|---:|
 | Model | 20 |
-| Controller (termasuk base `Controller.php` dan `BrandLogoController`) | 24 |
-| Service | 15 |
-| Policy | 10 |
-| FormRequest | 24 |
+| Controller (termasuk base `Controller.php` dan `BrandLogoController`) | 25 |
+| Service | 16 |
+| Policy | 11 |
+| FormRequest | 26 |
 | Migration | 20 |
-| Blade view | 70 |
-| Route terdaftar (`php artisan route:list`) | 103 |
-| Feature test file | 20 |
+| Blade view | 73 |
+| Route terdaftar (`php artisan route:list`) | 113 (112 bernama: 92 `admin.*`, 13 `client.*`) |
+| Feature test file | 21 |
 | Unit test file | 1 |
-| Test method | 135 |
+| Test method | 149 |
 
 Sumber: penelusuran `app/`, `database/`, `resources/views/`, `routes/`, `tests/`, serta `php artisan route:list --json`.
 
@@ -186,7 +187,7 @@ Sumber: penelusuran `app/`, `database/`, `resources/views/`, `routes/`, `tests/`
 | E07 | Dokumen & Versioning | Selesai | `Admin/DocumentController`, `DocumentService` |
 | E08 | Pembayaran & Rekap | Selesai | `Admin/PaymentController`, `PaymentService`, `PaymentCalculator` |
 | E09 | Dashboard, Monitoring, Laporan | Selesai | `MonitoringService`, `ReportService`, `Admin/ReportController` |
-| E10 | Hardening, UAT, Deploy | Sebagian | `SecurityHeaders`, `ThrottleUploads`, command backup/prune/health; UAT/deploy manual di luar repo |
+| E10 | Hardening, UAT, Deploy | Sebagian | `SecurityHeaders`, `ThrottleUploads`, `BackupService`/`Admin/BackupController` (UI via Pengaturan), command backup/verify/restore/prune/health; UAT/deploy manual di luar repo |
 
 ---
 
@@ -253,10 +254,10 @@ php artisan migrate:fresh --seed    # destruktif, hanya untuk DB lokal
 
 ### 11.1 Status Verifikasi Saat Ini
 
-- Test **dijalankan ulang** pada 9 Desember 2026 (**snapshot**): `php artisan test` → **135 passed** (1545 assertions), durasi ±18–24 detik. Jalankan ulang untuk status terkini.
-- `./vendor/bin/pint --test` → **passed**.
-- `.phpunit.result.cache` lama mencatat 38 defect (32 failure, 6 error); angka itu berasal dari run sebelumnya dan **tidak lagi mencerminkan status aktual**.
-- `composer audit` → tidak ada advisory keamanan.
+- Status **snapshot terakhir (12 Desember 2026)**: `php artisan test` → **149 passed**; `./vendor/bin/pint --test` → **passed**; `npm run build` → berhasil. Jalankan ulang untuk status terkini.
+- Angka snapshot 9 Desember 2026 (135 passed / 1545 assertions) sudah usang karena penambahan `BackupRestoreTest` (14 test) dan perluasan `SettingsTest`.
+- `.phpunit.result.cache` hanya riwayat run terakhir dan **bukan** sumber status final.
+- `composer audit` → tidak ada advisory keamanan (verifikasi sebelumnya).
 
 Detail: lihat `feature-analysis.md` bagian **Status Pengujian**.
 
@@ -268,10 +269,10 @@ Penyusunan dokumen ini melakukan pengecekan langsung (tanpa mengubah kode/DB) te
 |---|---|
 | `composer.json` / `package.json` | Versi dependency sesuai §5 |
 | `php artisan --version` | Laravel 12.74.0 |
-| `php artisan route:list --json` | 103 route |
-| Hitung file `app/Models`, `Services`, `Policies`, `Requests` | 20 / 15 / 10 / 24 |
-| Hitung file migration & view | 20 / 70 |
-| Hitung method test | 135 |
+| `php artisan route:list --json` | 113 route (112 bernama) |
+| Hitung file `app/Models`, `Services`, `Policies`, `Requests` | 20 / 16 / 11 / 26 |
+| Hitung file migration & view | 20 / 73 |
+| Hitung method test | 149 |
 | Baca seluruh migration | Kolom/relasi sesuai `database-analysis.md` |
 | Baca route admin/client | Pemisahan role dan endpoint tulis client sesuai §3 |
 | Baca service inti | Aturan progres, pembayaran, assignment, dokumen, realtime sesuai dokumen |
@@ -279,7 +280,7 @@ Penyusunan dokumen ini melakukan pengecekan langsung (tanpa mengubah kode/DB) te
 | Cek `.github`, Dockerfile, docker-compose | Tidak ditemukan |
 | Cek class Notification/Mail | Tidak ditemukan |
 
-**Yang tidak dilakukan:** migrasi baru, uji browser manual, atau uji SSE lintas proses nyata. Status test otomatis sudah diverifikasi ulang (135 lulus).
+**Yang tidak dilakukan:** migrasi baru, uji browser manual, atau uji SSE lintas proses nyata. Snapshot test otomatis terakhir: 149 lulus (12 Desember 2026).
 
 ---
 
@@ -291,7 +292,7 @@ Penyusunan dokumen ini melakukan pengecekan langsung (tanpa mengubah kode/DB) te
 | Arsitektur | Layered Laravel, service-oriented, policy-based | `architecture-analysis.md` |
 | Realtime | SSE + polling, payload client-safe, cache 5 detik | `architecture-analysis.md` |
 | Risiko | Overdue/status project memakai `progress_terkini`; unique pembayaran vs soft delete | `feature-analysis.md` |
-| Testing | 135 test method; 135 lulus (1545 assertions) pada verifikasi terakhir | `feature-analysis.md` |
+| Testing | 149 test method; 149 lulus pada snapshot 12 Desember 2026 | `feature-analysis.md` |
 
 ---
 
@@ -315,7 +316,7 @@ Penyusunan dokumen ini melakukan pengecekan langsung (tanpa mengubah kode/DB) te
 
 ## 14. Batasan Dokumen
 
-- Tidak ada eksekusi migrasi, test, atau perubahan kode.
-- Tidak ada verifikasi runtime browser/SSE.
+- Penyelarasan 12 Desember 2026 bersifat dokumentasi/statis terhadap kode; tidak menjalankan migrasi destruktif baru.
+- Tidak ada verifikasi runtime browser/SSE lintas proses nyata.
 - Informasi yang tidak ditemukan ditandai eksplisit di masing-masing dokumen.
 - Rekomendasi dipisahkan dari kondisi aktual dan tidak boleh dianggap sebagai keputusan produk final.

@@ -1,9 +1,9 @@
 # Architecture Analysis — Golden Wedding Tracker
 
-> **Jenis dokumen:** Analisis arsitektur aktual (read-only)
-> **Tanggal disusun:** 9 Desember 2026
-> **Sumber utama:** `laravel/bootstrap/app.php`, `routes/*.php`, `app/Http/*`, `app/Services/*`, `app/Policies/*`, `config/*.php`
-> **Status:** Tidak ada perubahan kode/konfigurasi yang dilakukan.
+> **Jenis dokumen:** Analisis arsitektur aktual
+> **Tanggal disusun:** 9 Desember 2026; **diselaraskan ulang:** 12 Desember 2026
+> **Sumber utama:** `laravel/bootstrap/app.php`, `routes/*.php`, `app/Http/*`, `app/Services/*`, `app/Policies/*`, `config/*.php`, `docs/rencana-backup.md`
+> **Status:** Penyelarasan terhadap kode aktual per 12 Desember 2026 (16 service, 11 policy, 113 route). Tidak ada perubahan skema.
 
 ---
 
@@ -96,7 +96,8 @@ Sumber: `app/Http/Middleware/ThrottleUploads.php`, `routes/client.php`, `routes/
 |---|---|
 | Dashboard | `GET /admin/dashboard` |
 | Laporan | `GET /admin/reports`, `GET /admin/reports/export` |
-| Settings | `GET /admin/settings`, logo, bank accounts, `DELETE /admin/settings/reset-data` |
+| Settings | `GET /admin/settings`, logo, bank accounts, `DELETE /admin/settings/reset-data` (halaman ini memuat kartu/tombol ke Backup & Restore) |
+| Backup & Restore | prefix `backups` + middleware `can:manage-backups`: `GET /admin/backups`, `POST /admin/backups` (buat), `GET .../{file}/download`, `POST .../{file}/verify`, `DELETE .../{file}`, `POST /admin/backups/upload`, `GET .../incoming/{token}/restore`, `GET .../{file}/restore`, `DELETE .../incoming/{token}`, `POST /admin/backups/restore` — **bukan** item sidebar; menu `Pengaturan` aktif juga untuk grup ini |
 | Client | resource `clients` + `PATCH /clients/{client}/restore` |
 | Project | resource `projects`, `PATCH /projects/{project}/status`, restore |
 | Assignment | resource `projects.assignments` (except index/show), `GET .../kelola`, status, restore |
@@ -151,6 +152,7 @@ Sumber: `app/Http/Middleware/ThrottleUploads.php`, `routes/client.php`, `routes/
 | `VendorPolicy` | `Vendor` | viewAny, view, create, update, delete, restore, forceDelete |
 | `VendorServicePolicy` | `VendorService` | viewAny, view, create, update, delete, restore, forceDelete |
 | `VendorCategoryPolicy` | `VendorCategory` | viewAny, view, create, update, delete |
+| `BackupPolicy` | — (gate `manage-backups`) | `manage` (+ alias viewAny/create/download/verify/restore/delete); didaftarkan via `Gate::define('manage-backups', ...)` di `AppServiceProvider`; khusus `isAdmin()` |
 
 **Pola aktual:**
 
@@ -227,8 +229,9 @@ Sumber: `app/Services/ClientStateBuilder.php`, `app/Http/Controllers/Client/Even
 | Dokumen | `local` | `storage/app/private/documents/{project}/{assignment}/` | `Str::random(40).ext` |
 | Media progres | `local` | `storage/app/private/media/{project}/{assignment}/{update}/` | `Str::random(40).ext` |
 | Logo WO | `local` | `storage/app/private/branding/` | `Str::random(40).ext` |
+| Backup | `local` | `config('backup.directory')` (default `storage/app/private/backups/`, upload di `incoming/`) | `gwt-backup-YYYYMMDD-HHMMSS.zip` + sidecar `.sha256` |
 
-Sumber: `config/filesystems.php`, `DocumentService::storeFile()`, `ProgressService::storeMedia()`, `SettingsController::updateLogo()`.
+Sumber: `config/filesystems.php`, `DocumentService::storeFile()`, `ProgressService::storeMedia()`, `SettingsController::updateLogo()`, `BackupService`.
 
 ### 6.2 Validasi file
 
@@ -352,7 +355,18 @@ Sumber: `app/Services/MonitoringService.php`, `ReportService.php`, `app/Http/Con
 
 - Logo WO: `WoSetting` (`logo_path`, `logo_version`), file privat, route publik `/brand/logo` untuk menampilkan.
 - Rekening bank WO: CRUD `wo_bank_accounts`.
+- Backup & Restore: kartu di halaman Pengaturan (navigasi cepat `#backup`, tombol `Buka Backup & Restore`) menuju halaman terpisah `admin.backups.index`; tidak ada item sidebar Backup.
 - Reset data: `DELETE /admin/settings/reset-data`.
+
+### 11.1a Backup & Restore (UI)
+
+Alur di `Admin/BackupController` → `BackupService` (semua aksi memanggil `$this->authorize('manage-backups')` atau terproteksi middleware grup):
+
+1. **Buat** (`POST admin/backups`): `BackupService::create()` membuat ZIP/SQL + sidecar `.sha256`, lalu prune sesuai retensi.
+2. **Unduh/verifikasi/hapus**: file wajib lolos `resolveBackupFile()` (di dalam direktori backup) dan `verify()` sebelum unduh.
+3. **Restore server**: preview `GET admin/backups/{file}/restore` → `POST admin/backups/restore` dengan frasa `RESTORE` + password admin (`BackupRestoreRequest`).
+4. **Restore upload**: `POST admin/backups/upload` menyimpan ke `backups/incoming` → preview token → restore sama seperti di atas; file incoming dibersihkan setelah restore non-kritis (dipertahankan bila kritis untuk investigasi).
+5. **Kegagalan**: rollback dari backup pra-restore; bila rollback gagal, tampil `admin.backups.critical` (HTTP 500) dan maintenance mode tetap aktif.
 
 ### 11.2 Reset data
 
@@ -410,6 +424,8 @@ Sumber: `app/Console/Commands/*.php`, `config/backup.php`, `routes/console.php`.
 | Request ID/logging | Ada | `AssignRequestId` |
 | Audit actor/waktu | Ada | `created_by`, `updated_by`, timestamps |
 | Soft delete | Ada | 10 tabel |
+| Backup terverifikasi | Ada | Checksum sidecar + manifest, anti zip-slip/symlink, gate `manage-backups` |
+| Restore aman | Ada | Backup pra-restore, maintenance mode, rollback; kritis bila rollback gagal |
 
 ---
 
@@ -426,6 +442,8 @@ Sumber: `app/Console/Commands/*.php`, `config/backup.php`, `routes/console.php`.
 | 7 | Sedang | Generator kode project | Urutan string + batas 999/tahun | `ProjectService::generateKodeProject()` |
 | 8 | Rendah | State client memuat semua project client | Bertentangan dengan asumsi MVP 1 project aktif | `ClientStateBuilder::build()` |
 | 9 | Rendah | Schema drift | ERD tidak lengkap | `wo_*` tables |
+| 10 | Sedang | Restore kritis mempertahankan maintenance mode | Bila rollback gagal aplikasi tetap down sampai intervensi manual (by design, aman) | `BackupService::restore()`, halaman `admin.backups.critical` |
+| 11 | Rendah | Tidak ada precheck disk-free eksplisit untuk backup/restore | Kegagalan ruang disk muncul di tengah proses sebagai error `mysqldump`/ZIP | `BackupService`, `config/backup.php` |
 
 ---
 
@@ -449,8 +467,9 @@ Sumber: `app/Console/Commands/*.php`, `config/backup.php`, `routes/console.php`.
 | Route | `laravel/routes/web.php`, `admin.php`, `client.php`, `console.php` |
 | Auth | `app/Http/Controllers/Auth/LoginController.php`, `app/Http/Requests/LoginRequest.php` |
 | Policy | `app/Policies/*.php` |
-| Service inti | `app/Services/ProgressService.php`, `PaymentService.php`, `AssignmentService.php`, `DocumentService.php`, `ClientProgressService.php`, `ClientStateBuilder.php`, `OverdueService.php`, `ProjectStatusService.php`, `MonitoringService.php`, `ReportService.php`, `SystemResetService.php` |
+| Service inti | `app/Services/ProgressService.php`, `PaymentService.php`, `AssignmentService.php`, `DocumentService.php`, `ClientProgressService.php`, `ClientStateBuilder.php`, `OverdueService.php`, `ProjectStatusService.php`, `MonitoringService.php`, `ReportService.php`, `SystemResetService.php`, `BackupService.php` |
+| Backup | `app/Http/Controllers/Admin/BackupController.php`, `app/Policies/BackupPolicy.php`, `app/Http/Requests/BackupRestoreRequest.php`, `BackupUploadRequest.php`, `app/Exceptions/BackupException.php`, `BackupRestoreCriticalException.php`, `resources/views/admin/backups/{index,restore,critical}.blade.php` |
 | Dukungan | `app/Support/DocumentDownloadUrl.php`, `app/Support/Lookup.php` |
 | Konfigurasi | `config/gwt.php`, `config/backup.php`, `config/filesystems.php` |
-| Command | `app/Console/Commands/*.php` |
-| View | `resources/views/layouts/*.blade.php`, `resources/views/reports/pdf.blade.php` |
+| Command | `app/Console/Commands/*.php` (termasuk `VerifyBackup.php`) |
+| View | `resources/views/layouts/*.blade.php`, `resources/views/reports/pdf.blade.php`, `resources/views/admin/settings/index.blade.php` (kartu Backup) |

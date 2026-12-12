@@ -91,7 +91,8 @@ php artisan migrate:fresh --seed   # DESTRUKTIF, hanya DB lokal
 Perintah operasional:
 
 ```bash
-php artisan gwt:db:backup
+php artisan gwt:db:backup [--database-only]
+php artisan gwt:db:verify {file}
 php artisan gwt:db:restore {file} --force
 php artisan gwt:files:prune --force
 php artisan gwt:health
@@ -129,22 +130,22 @@ Jangan commit `.env`, kredensial, atau file upload.
 ```text
 laravel/
 ├── app/
-│   ├── Console/Commands/        # backup, restore, prune, health
+│   ├── Console/Commands/        # backup, verify, restore, prune, health
 │   ├── Enums/                   # RoleName, ProjectStatusName, BookingStatusName, WorkStatusName, DocumentTypeName, PaymentStatusName
 │   ├── Http/
-│   │   ├── Controllers/{Admin,Auth,Client}/
+│   │   ├── Controllers/{Admin,Auth,Client}/  # + BrandLogoController (root)
 │   │   ├── Middleware/          # EnsureUserHasRole, ThrottleUploads, SecurityHeaders, AssignRequestId
 │   │   └── Requests/
 │   ├── Models/                  # 20 model, PK kustom
-│   ├── Policies/                # 10 policy
-│   ├── Services/                # 15 service
+│   ├── Policies/                # 11 policy (termasuk BackupPolicy)
+│   ├── Services/                # 16 service (termasuk BackupService)
 │   └── Support/                 # Lookup, DocumentDownloadUrl, DocumentDownloader, MediaDownloader
 ├── config/                      # gwt.php, backup.php, filesystems.php, session.php
 ├── database/{migrations,seeders}/
 ├── docs/analysis/               # analisis teknis
 ├── resources/views/{admin,auth,client,components,layouts,reports}/
 ├── routes/{web,admin,client,console}.php
-├── storage/app/private/         # dokumen, media, branding
+├── storage/app/private/         # dokumen, media, branding, backups (+ incoming)
 ├── tests/{Feature,Unit}/
 ├── PRD.md
 └── AGENTS.md
@@ -176,7 +177,7 @@ Aturan arsitektur:
 
 Daftar service inti:
 
-`AssignmentService`, `ClientProgressService`, `ClientService`, `ClientStateBuilder`, `DocumentService`, `MonitoringService`, `OverdueService`, `PaymentCalculator`, `PaymentService`, `ProgressService`, `ProjectService`, `ProjectStatusService`, `ReportService`, `SystemResetService`, `VendorCatalogService`.
+`AssignmentService`, `BackupService`, `ClientProgressService`, `ClientService`, `ClientStateBuilder`, `DocumentService`, `MonitoringService`, `OverdueService`, `PaymentCalculator`, `PaymentService`, `ProgressService`, `ProjectService`, `ProjectStatusService`, `ReportService`, `SystemResetService`, `VendorCatalogService`.
 
 ---
 
@@ -291,20 +292,28 @@ Daftar service inti:
 - Pastikan filter `project_id` client divalidasi kepemilikannya.
 - Jangan bocorkan kolom internal ke laporan/export client.
 
-### 8.10 Settings & Reset
+### 8.10 Settings, Backup & Restore, dan Reset
 
+- Halaman Pengaturan (`admin.settings.index`) adalah satu-satunya pintu masuk UI ke Backup & Restore: navigasi cepat + kartu **Backup & Restore Data** dengan tombol `Buka Backup & Restore`. Backup **bukan** item sidebar tersendiri; menu `Pengaturan` tetap aktif saat membuka `admin.backups.*`.
+- Backup UI ada di halaman terpisah `admin.backups.index` (`Admin/BackupController`, gate `can:manage-backups` → `BackupPolicy::manage()` khusus admin). Client/guest tidak boleh akses.
 - Logo: `wo_settings` (`logo_path`, `logo_version`), file di `storage/app/private/branding`, tampil via `/brand/logo`.
 - Rekening WO: CRUD `wo_bank_accounts`, tampil di portal client.
 - Reset data: wajib frasa `RESET DATA` + password admin; hapus data transaksi & master non-admin (project, assignment, progres, media, dokumen, pembayaran, vendor, layanan, client, alamat, akun client) + file `documents/`/`media/`; flush cache; pertahankan admin, lookup, logo, rekening.
-- Reset adalah aksi destruktif; jangan longgarkan konfirmasi.
+- Reset adalah aksi destruktif; jangan longgarkan konfirmasi. UI reset menyarankan membuat backup terlebih dahulu.
 
-### 8.11 Operasional
+### 8.11 Backup, Restore & Operasional
 
-- Backup/restore hanya MySQL.
-- Scheduler: backup 02:00, prune 03:00 Asia/Jakarta.
-- Retensi file soft-deleted default 30 hari; backup 30 hari.
+- Backup/restore hanya MySQL (`mysqldump`/`mysql` via `BackupService`, `Cache::lock('gwt:backup')`).
+- Paket backup penuh: ZIP `gwt-backup-YYYYMMDD-HHMMSS.zip` berisi `manifest.json` + `database.sql` + `storage/{documents,media,branding}` (sesuai `backup.include_files`), ditambah sidecar `.sha256`. Varian `--database-only` hanya berisi file SQL.
+- Lokasi: `config('backup.directory')` (default `storage/app/private/backups`); upload restore sementara di `backups/incoming`. Jangan expose path; unduh hanya lewat `BackupController` setelah verifikasi.
+- Verifikasi wajib: checksum sidecar/manifest, kelengkapan `manifest.json`+`database.sql`, penolakan zip-slip/symlink/path-traversal. Perintah CLI: `gwt:db:verify {file}`; CLI boleh memakai path di luar direktori backup (`allowExternal: true`), UI tidak.
+- Restore UI: dari daftar server atau upload ZIP ≤ `backup.max_upload_mb` (default 200 MB). Wajib frasa `RESTORE` + password admin (`BackupRestoreRequest`). Urutan: verifikasi → backup pra-restore → maintenance mode → import DB/ekstrak file → flush cache → health check.
+- Bila restore gagal: rollback otomatis dari backup pra-restore (`backup.rollback_on_failure`). Bila rollback juga gagal, maintenance mode **tetap aktif** dan UI menampilkan halaman kritis `admin.backups.critical` (`BackupRestoreCriticalException`) — intervensi manual diperlukan.
+- Hapus backup: hanya file di direktori backup (+ sidecar). File incoming dibersihkan setelah restore non-kritis dan saat prune bila berumur > 1 hari.
+- Scheduler (`routes/console.php`): backup harian 02:00 bila `backup.enabled`, prune file soft-deleted 03:00, keduanya Asia/Jakarta + `withoutOverlapping()`.
+- Retensi: file soft-deleted mengikuti `config('gwt.retention')` (default 30 hari); backup mengikuti `config('backup.retention_days')` (default 30 hari).
 - `gwt:health` dan `/up` tersedia.
-- Tidak ada queue worker wajib (`QUEUE_CONNECTION=sync`) dan tidak ada pengiriman email (`MAIL_MAILER=log`).
+- Tidak ada queue worker wajib (`QUEUE_CONNECTION=sync`) dan tidak ada pengiriman email (`MAIL_MAILER=log`). Tidak ada precheck disk-free eksplisit; kegagalan ruang disk muncul sebagai error proses backup/restore.
 
 ---
 
@@ -332,6 +341,7 @@ Jangan menambah field payload tanpa memastikan aman untuk client.
 | Dokumen | `local` | `storage/app/private/documents/{project}/{assignment}/` | `Str::random(40).ext` | 10 MB; PDF/JPG/JPEG/PNG |
 | Media | `local` | `storage/app/private/media/{project}/{assignment}/{update}/` | `Str::random(40).ext` | 20 MB; JPG/PNG/WebP/MP4; 10 file/update |
 | Logo | `local` | `storage/app/private/branding/` | `Str::random(40).ext` | 2 MB; PNG/JPG/JPEG/WebP |
+| Backup | `local` | `storage/app/private/backups/` (+ `incoming/` untuk upload) | `gwt-backup-YYYYMMDD-HHMMSS.zip` (+ `.sha256`) | Upload restore maks 200 MB (`backup.max_upload_mb`) |
 
 Aturan:
 
@@ -339,14 +349,14 @@ Aturan:
 - Ekstensi file fisik diturunkan dari MIME hasil deteksi server (`getMimeType()`), bukan header client; fallback aman `bin`.
 - Jangan simpan file di `public/`.
 - Jangan mengekspos path file.
-- Dokumen: signed URL + policy. Media: route terotorisasi + policy.
+- Dokumen: signed URL + policy. Media: route terotorisasi + policy. Backup: gate `manage-backups` + verifikasi checksum sebelum unduh/restore.
 - Signed URL bukan pengganti policy.
 
 ---
 
 ## 11. Testing
 
-Struktur saat ini: 20 file feature + 1 unit, total **135 test method**. Status verifikasi terakhir (9 Desember 2026, **snapshot**): **135 passed** (1545 assertions) dan Pint lulus. Jalankan ulang `php artisan test` untuk status terkini; `.phpunit.result.cache` bisa memuat hasil run lama.
+Struktur saat ini: **21 file feature + 1 unit = 22 file**, total **149 test method** (termasuk 14 test di `BackupRestoreTest`). Status verifikasi terakhir (12 Desember 2026, **snapshot**): **149 passed** dan Pint lulus. Jalankan ulang `php artisan test` untuk status terkini; `.phpunit.result.cache` bisa memuat hasil run lama. Route terdaftar saat ini 113 (112 bernama: 92 `admin.*`, 13 `client.*`).
 
 ```bash
 php artisan test
@@ -387,6 +397,9 @@ Tabel ini mencatat fakta implementasi yang mudah salah dipahami. Jangan "memperb
 | 11 | Demo seeder hanya lokal | `DemoDataSeeder`, `config/gwt.php` | Data demo tidak ada di testing/produksi |
 | 12 | WhatsApp hanya tautan manual | `Client/DashboardController`, `Client/PaymentController` | Tidak ada notifikasi otomatis |
 | 13 | `deleteVendor`/`deleteService` memakai relasi assignment default (tanpa `withTrashed`) | `app/Services/VendorCatalogService.php` | Vendor/layanan yang hanya dipakai assignment ter-arsip tetap bisa dihapus |
+| 14 | Restore + rollback gagal → maintenance mode tetap aktif + halaman kritis | `BackupService::restore()`, `BackupRestoreCriticalException`, `admin/backups/critical.blade.php` | Sistem sengaja tidak membuka diri otomatis; butuh intervensi manual operator |
+| 15 | UI backup hanya lewat Pengaturan (bukan sidebar) | `admin/settings/index.blade.php`, `layouts/admin.blade.php`, `routes/admin.php` (`can:manage-backups`) | Menu sidebar `Pengaturan` aktif juga untuk `admin.backups.*`; jangan kembalikan item sidebar Backup terpisah tanpa keputusan UI |
+| 16 | CLI verify/restore menerima path di luar direktori backup (`allowExternal`) | `VerifyBackup`, `RestoreDatabase`, `BackupService` | Jalur CLI lebih longgar daripada UI; tetap wajib verifikasi checksum/manifest/zip-slip |
 
 ---
 
@@ -482,7 +495,8 @@ Rekomendasi:
 | Pembayaran | `PaymentService`, `PaymentCalculator` |
 | Laporan | `ReportService`, `resources/views/reports/pdf.blade.php` |
 | Settings/reset | `Admin/SettingsController`, `SystemResetService` |
-| Operasional | `app/Console/Commands/*`, `routes/console.php` |
+| Backup & restore | `Admin/BackupController`, `BackupService`, `BackupPolicy` (gate `manage-backups`), `BackupRestoreRequest`/`BackupUploadRequest`, `resources/views/admin/backups/*`, `docs/rencana-backup.md` |
+| Operasional | `app/Console/Commands/{BackupDatabase,VerifyBackup,RestoreDatabase,PruneSoftDeletedFiles,HealthCheck}.php`, `routes/console.php` |
 | Konfigurasi | `config/gwt.php`, `backup.php`, `filesystems.php`, `session.php` |
 | Test | `tests/Feature/*`, `tests/Unit/*` |
 
