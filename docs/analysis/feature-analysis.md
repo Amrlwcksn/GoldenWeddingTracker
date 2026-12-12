@@ -93,7 +93,7 @@
 - Vendor/layanan nonaktif tidak dapat di-assign (`VendorCatalogService::assertAssignable()`).
 - Kategori yang dipakai layanan tidak boleh dihapus.
 - Vendor dan layanan memakai soft delete + restore. Kategori **tidak** memakai soft delete (`VendorCategory` tidak memiliki trait `SoftDeletes`), sehingga penghapusan kategori bersifat permanen dan hanya diizinkan jika tidak dipakai layanan, termasuk layanan yang sudah diarsipkan.
-- Hard delete vendor/layanan tidak diekspos; penghapusan ditolak jika sudah dipakai assignment.
+- Hard delete vendor/layanan tidak diekspos; penghapusan ditolak jika sudah dipakai **assignment aktif**. Assignment yang sudah di-soft-delete tidak memblokir karena `Vendor::projectVendors()`/`VendorService::projectVendors()` tidak memakai `withTrashed()`.
 
 **Bukti:** `app/Http/Controllers/Admin/VendorController.php`, `VendorCategoryController.php`, `VendorServiceController.php`, `app/Services/VendorCatalogService.php`, `app/Http/Requests/VendorRequest.php`, `VendorServiceRequest.php`, `UpdateActiveStatusRequest.php`.
 
@@ -238,6 +238,7 @@
 - Request ID untuk structured logging.
 - Rate limit login, upload, export, state/events.
 - Backup/restore/prune/health command.
+- Backup ZIP penuh (database + file privat + manifest) dan halaman admin `admin/backups` untuk buat/unduh/verifikasi/restore/hapus; restore dari daftar server atau upload ZIP, dengan frasa `RESTORE` + password, backup pra-restore, dan rollback otomatis.
 - Scheduler backup 02:00 dan prune 03:00 Asia/Jakarta.
 - Backup hanya mendukung koneksi MySQL (`BackupDatabase` menolak driver lain).
 - Retensi file soft-deleted default 30 hari (`config('gwt.retention')`).
@@ -300,6 +301,7 @@ Sumber: `tests/Feature/*`, `tests/Unit/ExampleTest.php`.
 ### 4.2 Kondisi verifikasi
 
 - Test **dijalankan ulang** pada 9 Desember 2026: `php artisan test` → **135 passed** (1545 assertions), durasi ±18–24 detik.
+- Angka di atas adalah **snapshot** 9 Desember 2026; jalankan ulang `php artisan test` untuk status terkini.
 - `./vendor/bin/pint --test` → **passed**.
 - `.phpunit.result.cache` lama mencatat 38 defect (32 failure, 6 error); angka itu berasal dari run sebelumnya dan tidak lagi berlaku.
 - `composer audit` → tidak ada advisory keamanan.

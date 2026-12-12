@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AssignmentController;
+use App\Http\Controllers\Admin\BackupController;
 use App\Http\Controllers\Admin\ClientController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DocumentController;
@@ -34,6 +35,42 @@ Route::middleware(['auth', 'role:admin'])
         Route::put('/settings/bank-accounts/{bankAccount}', [SettingsController::class, 'updateBankAccount'])->name('settings.bank-accounts.update');
         Route::delete('/settings/bank-accounts/{bankAccount}', [SettingsController::class, 'destroyBankAccount'])->name('settings.bank-accounts.destroy');
         Route::delete('/settings/reset-data', [SettingsController::class, 'reset'])->name('settings.reset');
+
+        Route::middleware('can:manage-backups')
+            ->prefix('backups')
+            ->name('backups.')
+            ->group(function () {
+                Route::get('/', [BackupController::class, 'index'])->name('index');
+                Route::post('/', [BackupController::class, 'store'])
+                    ->middleware('throttle:2,1')
+                    ->name('store');
+                Route::post('/upload', [BackupController::class, 'upload'])
+                    ->middleware(['uploads', 'throttle:2,1'])
+                    ->name('upload');
+                Route::post('/restore', [BackupController::class, 'restore'])
+                    ->middleware('throttle:2,1')
+                    ->name('restore');
+
+                Route::get('/incoming/{token}/restore', [BackupController::class, 'uploadPreview'])
+                    ->where('token', '[A-Za-z0-9]+')
+                    ->name('upload.preview');
+                Route::delete('/incoming/{token}', [BackupController::class, 'destroyIncoming'])
+                    ->where('token', '[A-Za-z0-9]+')
+                    ->name('incoming.destroy');
+
+                Route::get('/{file}/download', [BackupController::class, 'download'])
+                    ->where('file', '[A-Za-z0-9._-]+')
+                    ->name('download');
+                Route::post('/{file}/verify', [BackupController::class, 'verify'])
+                    ->where('file', '[A-Za-z0-9._-]+')
+                    ->name('verify');
+                Route::get('/{file}/restore', [BackupController::class, 'restorePreview'])
+                    ->where('file', '[A-Za-z0-9._-]+')
+                    ->name('restore.preview');
+                Route::delete('/{file}', [BackupController::class, 'destroy'])
+                    ->where('file', '[A-Za-z0-9._-]+')
+                    ->name('destroy');
+            });
 
         Route::patch('/clients/{client}/restore', [ClientController::class, 'restore'])
             ->name('clients.restore')

@@ -13,6 +13,7 @@ use App\Models\VendorProgressUpdate;
 use App\Models\VendorService;
 use App\Models\VendorUpdateMedia;
 use App\Policies\AssignmentPolicy;
+use App\Policies\BackupPolicy;
 use App\Policies\ClientPolicy;
 use App\Policies\DocumentPolicy;
 use App\Policies\MediaPolicy;
@@ -53,5 +54,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Vendor::class, VendorPolicy::class);
         Gate::policy(VendorCategory::class, VendorCategoryPolicy::class);
         Gate::policy(VendorService::class, VendorServicePolicy::class);
+
+        // Backup/restore bukan resource Eloquent; pakai ability global.
+        Gate::define('manage-backups', [BackupPolicy::class, 'manage']);
     }
 }

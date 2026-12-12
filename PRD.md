@@ -314,7 +314,7 @@ Kode kebutuhan di bawah mengikuti kondisi aktual. Semua kebutuhan berstatus **te
 | SYS-04 | Rate limit | Login 5/15 menit; upload 20 file/60 detik; export 20/menit; state/events 60/menit | `LoginRequest`, `ThrottleUploads`, `routes/*` |
 | SYS-05 | Audit dasar | `created_by`, `updated_by`, timestamps, soft delete | migration, model |
 | SYS-06 | Soft delete | 10 tabel operasional | migration |
-| SYS-07 | Backup/restore | `gwt:db:backup`, `gwt:db:restore {file} --force` | `app/Console/Commands` |
+| SYS-07 | Backup/restore | Backup ZIP penuh (database + `documents`/`media`/`branding` + manifest) atau SQL saja; verifikasi checksum; restore dari server/upload dengan frasa `RESTORE` + password admin, backup pra-restore, dan rollback otomatis; halaman `admin/backups` | `BackupService`, `Admin/BackupController`, `app/Console/Commands` |
 | SYS-08 | Prune file | `gwt:files:prune --force`; retensi default 30 hari | `PruneSoftDeletedFiles` |
 | SYS-09 | Health check | `gwt:health` + `/up` | `HealthCheck` |
 | SYS-10 | Security headers | `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, dan `Strict-Transport-Security` pada HTTPS | `SecurityHeaders` |
@@ -340,6 +340,7 @@ Kode kebutuhan di bawah mengikuti kondisi aktual. Semua kebutuhan berstatus **te
 | Lihat laporan | Semua data | Data miliknya |
 | Export laporan | Ya | Ya (scoped) |
 | Settings logo/rekening/reset | Ya | Tidak |
+| Backup & restore | Ya | Tidak |
 | Akses `/admin/*` | Ya | 403 |
 | Akses `/client/*` | 403 | Ya |
 
@@ -531,8 +532,10 @@ Catatan: tidak ada route tulis client selain `PUT /client/profile/password`.
 
 | Perintah | Fungsi |
 |---|---|
-| `gwt:db:backup` | Backup database MySQL ke storage privat; membersihkan backup lebih dari 30 hari |
-| `gwt:db:restore {file} --force` | Restore database dari file backup tervalidasi |
+| `gwt:db:backup` | Backup ZIP penuh (MySQL + `documents`/`media`/`branding` + manifest) ke `storage/app/private/backups`; membersihkan backup lebih dari 30 hari |
+| `gwt:db:backup --database-only` | Backup SQL saja tanpa file privat |
+| `gwt:db:verify {file}` | Verifikasi checksum, manifest, dan keamanan isi ZIP |
+| `gwt:db:restore {file} --force` | Restore dari ZIP/SQL dengan backup pra-restore, maintenance mode, dan rollback otomatis |
 | `gwt:files:prune --force` | Hapus file milik baris soft-deleted setelah retensi |
 | `gwt:health` | Cek database, storage, cache, konfigurasi minimum |
 

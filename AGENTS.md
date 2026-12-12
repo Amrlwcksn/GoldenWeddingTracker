@@ -5,8 +5,8 @@ Dokumen ini adalah panduan kerja untuk AI coding agent yang mengubah kode di fol
 | Item | Nilai |
 |---|---|
 | Cakupan | Folder `laravel/` (aplikasi produksi) |
-| Versi dokumen | 1.0 |
-| Tanggal | 9 Desember 2026 |
+| Versi dokumen | 1.2 |
+| Tanggal | 12 Desember 2026 |
 | Framework | Laravel 12.74.0 |
 | PHP | `^8.2` (`composer.json`); environment lokal 8.5.9 |
 | Database | MySQL 8+ |
@@ -14,6 +14,11 @@ Dokumen ini adalah panduan kerja untuk AI coding agent yang mengubah kode di fol
 | Bahasa UI | Bahasa Indonesia |
 | Mata uang | IDR (`decimal`/bcmath) |
 | Zona waktu | `Asia/Jakarta` |
+
+Riwayat pembaruan:
+
+- **1.2 (12 Desember 2026)** — penambahan modul Backup & Restore (ZIP penuh, verifikasi, restore dengan backup pengaman + rollback) yang diakses dari halaman Pengaturan. Statistik test diperbarui menjadi 22 file / 149 test. Tidak ada perubahan skema.
+- **1.1 (12 Desember 2026)** — penyelarasan dokumentasi dengan kondisi kode aktual (nuansa hapus vendor/layanan, penanda snapshot status test). Tidak ada perubahan kode/skema.
 
 Dokumen terkait:
 
@@ -226,6 +231,7 @@ Daftar service inti:
 
 - Vendor = master data, bukan user.
 - Vendor/layanan memakai soft delete + restore; hard delete tidak diekspos.
+- Penghapusan vendor/layanan ditolak bila masih dipakai **assignment aktif**; assignment yang sudah di-soft-delete tidak memblokir (`VendorCatalogService::deleteVendor()`/`deleteService()`).
 - Kategori **hard delete** dan ditolak jika masih dipakai layanan (termasuk layanan ter-soft-delete).
 - Layanan unik `(vendor_id, kategori_vendor_id, nama_layanan)`; kombinasi yang pernah dihapus akan dipulihkan.
 - Vendor/layanan nonaktif atau terhapus tidak boleh di-assign (`VendorCatalogService::assertAssignable()`).
@@ -340,7 +346,7 @@ Aturan:
 
 ## 11. Testing
 
-Struktur saat ini: 20 file feature + 1 unit, total **135 test method**. Status verifikasi terakhir (9 Desember 2026): **135 passed** (1545 assertions) dan Pint lulus.
+Struktur saat ini: 20 file feature + 1 unit, total **135 test method**. Status verifikasi terakhir (9 Desember 2026, **snapshot**): **135 passed** (1545 assertions) dan Pint lulus. Jalankan ulang `php artisan test` untuk status terkini; `.phpunit.result.cache` bisa memuat hasil run lama.
 
 ```bash
 php artisan test
@@ -380,6 +386,7 @@ Tabel ini mencatat fakta implementasi yang mudah salah dipahami. Jangan "memperb
 | 10 | `wo_bank_accounts`/`wo_settings` di luar ERD | migration, model | Jangan dianggap bagian ERD resmi |
 | 11 | Demo seeder hanya lokal | `DemoDataSeeder`, `config/gwt.php` | Data demo tidak ada di testing/produksi |
 | 12 | WhatsApp hanya tautan manual | `Client/DashboardController`, `Client/PaymentController` | Tidak ada notifikasi otomatis |
+| 13 | `deleteVendor`/`deleteService` memakai relasi assignment default (tanpa `withTrashed`) | `app/Services/VendorCatalogService.php` | Vendor/layanan yang hanya dipakai assignment ter-arsip tetap bisa dihapus |
 
 ---
 

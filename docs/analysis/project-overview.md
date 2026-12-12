@@ -253,7 +253,7 @@ php artisan migrate:fresh --seed    # destruktif, hanya untuk DB lokal
 
 ### 11.1 Status Verifikasi Saat Ini
 
-- Test **dijalankan ulang** pada 9 Desember 2026: `php artisan test` → **135 passed** (1545 assertions), durasi ±18–24 detik.
+- Test **dijalankan ulang** pada 9 Desember 2026 (**snapshot**): `php artisan test` → **135 passed** (1545 assertions), durasi ±18–24 detik. Jalankan ulang untuk status terkini.
 - `./vendor/bin/pint --test` → **passed**.
 - `.phpunit.result.cache` lama mencatat 38 defect (32 failure, 6 error); angka itu berasal dari run sebelumnya dan **tidak lagi mencerminkan status aktual**.
 - `composer audit` → tidak ada advisory keamanan.

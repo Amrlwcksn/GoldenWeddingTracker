@@ -48,7 +48,10 @@ class SettingsTest extends TestCase
             ->assertOk()
             ->assertSee('Pengaturan Sistem')
             ->assertSee('Logo Wedding Organizer')
-            ->assertSee('Reset Seluruh Data');
+            ->assertSee('Reset Seluruh Data')
+            ->assertSee('Backup &amp; Restore Data', false)
+            ->assertSee('Buka Backup &amp; Restore', false)
+            ->assertSee(route('admin.backups.index'), false);
     }
 
     public function test_client_and_guest_cannot_access_settings_or_reset(): void

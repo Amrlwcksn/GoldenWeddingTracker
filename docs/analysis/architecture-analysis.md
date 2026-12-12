@@ -373,8 +373,10 @@ Sumber: `app/Services/MonitoringService.php`, `ReportService.php`, `app/Http/Con
 
 | Command | Fungsi |
 |---|---|
-| `gwt:db:backup` | Backup MySQL ke storage privat, bersihkan backup lama |
-| `gwt:db:restore {file} --force` | Restore database dari file backup |
+| `gwt:db:backup` | Backup ZIP penuh (MySQL + file privat + manifest) ke storage privat, bersihkan backup lama |
+| `gwt:db:backup --database-only` | Backup SQL saja |
+| `gwt:db:verify {file}` | Verifikasi checksum + manifest + keamanan ZIP |
+| `gwt:db:restore {file} --force` | Restore dengan backup pra-restore, maintenance mode, dan rollback otomatis |
 | `gwt:files:prune --force` | Hapus file milik baris soft-deleted setelah retensi |
 | `gwt:health` | Health check aplikasi |
 
